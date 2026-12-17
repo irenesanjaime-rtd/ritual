@@ -71,9 +71,9 @@ const QUOTES = [
 const QUAD = {1:["Importante y urgente","Hazlo ya"],2:["Importante, no urgente","Planifícalo"],3:["Urgente, no importante","Delega o simplifica"],4:["Ni urgente ni importante","Déjalo o elimínalo"]};
 const KEY = "ritual_habitos_v1";
 const mkProg = () => ({done:{}, steps:{}, notes:{}, sel:1});
-const fresh = () => ({meter:{}, wheel:{before:{},after:{}}, plan90:[{t:"",date:"",step:"",done:false},{t:"",date:"",step:"",done:false},{t:"",date:"",step:"",done:false}], money:{income:"",fixed:[],goal:{t:"",amt:"",date:""}}, challenge:{}, tab:"hoy", cur:"p21", prog:{p21:mkProg(), p30:mkProg()}, tasks:[], goals:[], wins:[], plan:{}, agTab:"tareas", taskView:"list", calSel:null, calMonth:null, weekStart:null, name:""});
+const fresh = () => ({welcomed:false, meter:{}, wheel:{before:{},after:{}}, plan90:[{t:"",date:"",step:"",done:false},{t:"",date:"",step:"",done:false},{t:"",date:"",step:"",done:false}], money:{income:"",fixed:[],goal:{t:"",amt:"",date:""}}, challenge:{}, tab:"hoy", cur:"p21", prog:{p21:mkProg(), p30:mkProg()}, tasks:[], goals:[], wins:[], plan:{}, agTab:"tareas", taskView:"list", calSel:null, calMonth:null, weekStart:null, name:""});
 let S = fresh();
-try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.prog = Object.assign({p21:mkProg(), p30:mkProg()}, o.prog||{}); if (!S.meter) S.meter = {}; const f0 = fresh(); for (const kk of ["wheel","plan90","money","challenge"]) if (!S[kk]) S[kk] = f0[kk]; if (S.tab==="agenda") S.tab="hoy"; } } catch(e) {}
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.prog = Object.assign({p21:mkProg(), p30:mkProg()}, o.prog||{}); if (o.welcomed===undefined) S.welcomed = true; if (!S.meter) S.meter = {}; const f0 = fresh(); for (const kk of ["wheel","plan90","money","challenge"]) if (!S[kk]) S[kk] = f0[kk]; if (S.tab==="agenda") S.tab="hoy"; } } catch(e) {}
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 
 const $ = s => document.querySelector(s);
@@ -375,9 +375,32 @@ function viewMetas(){
     <div class="muted" id="msg" style="margin-top:8px;font-size:12px" role="status"></div></section>`;
 }
 
+/* ---------- BIENVENIDA ---------- */
+let obStep = 0;
+function viewWelcome(){
+  const dots = [0,1,2].map(i=>`<i style="width:${i===obStep?22:8}px;height:8px;border-radius:8px;background:${i===obStep?"var(--terra)":"var(--sand)"};display:inline-block;margin:0 3px"></i>`).join("");
+  let body="";
+  if (obStep===0) body=`<div class="cap">Te damos la bienvenida</div><h1 style="font-size:34px;margin:10px 0 14px;line-height:1.15">Un paso al día.<br>Un cambio que se nota.</h1>
+    <p class="muted" style="line-height:1.6;font-size:16px">Cada día tienes una acción pequeña, tres pasos y una pregunta. Tardas pocos minutos. Lo que escribes se queda en tu móvil.</p>
+    <div style="display:grid;gap:12px;margin-top:22px">${[["1","Abres el día","Lees la acción y haces los tres pasos."],["2","Lo marcas","Cada día hecho suma a tu racha."],["3","Ves el cambio","El medidor compara tu día 1 con el último."]].map(x=>`<div class="row" style="align-items:flex-start;gap:12px"><span style="width:28px;height:28px;border-radius:50%;background:var(--sand2);display:grid;place-items:center;font-family:var(--serif);color:var(--terra)">${x[0]}</span><div><b style="font-weight:500">${x[1]}</b><div class="muted" style="font-size:14px">${x[2]}</div></div></div>`).join("")}</div>`;
+  if (obStep===1) body=`<div class="cap">Paso 2 de 3</div><h1 style="font-size:30px;margin:10px 0 14px;line-height:1.15">Cuéntanos lo básico</h1>
+    <label class="muted" style="font-size:13px">Tu nombre (opcional)</label>
+    <input type="text" data-bind="name" value="${esc(S.name)}" placeholder="Cómo te llamamos" aria-label="Tu nombre" style="margin:6px 0 18px">
+    <label class="muted" style="font-size:13px">Qué programa empiezas</label>
+    <div style="display:grid;gap:10px;margin-top:8px">${["p21","p30"].map(k=>`<button class="btn ${S.cur===k?"terra":"ghost"}" data-act="obPick" data-k="${k}" style="text-align:left;padding:14px 16px"><b style="font-weight:500">${PROGRAMS[k].name}</b><div style="font-size:13px;opacity:.85;margin-top:2px;font-weight:400">${k==="p21"?"Crea el hábito: orden, rutina y constancia.":"Cambio completo: visión, energía, orden, dinero e identidad."}</div></button>`).join("")}</div>`;
+  if (obStep===2) body=`<div class="cap">Paso 3 de 3</div><h1 style="font-size:30px;margin:10px 0 14px;line-height:1.15">Tu primer día es una carta</h1>
+    <p class="muted" style="line-height:1.6;font-size:16px">Escribirás a la persona que eres hoy: cómo estás, qué te pesa y qué quieres cambiar. Al final del programa escribirás otra, y podrás comparar.</p>
+    <p class="muted" style="line-height:1.6;font-size:14px;margin-top:14px">Consejo: elige siempre la misma hora. Después de desayunar o antes de dormir funciona bien.</p>`;
+  const next = obStep<2 ? `<button class="btn terra" data-act="obNext" style="width:100%;margin-top:26px">Continuar</button>` : `<button class="btn terra" data-act="obDone" style="width:100%;margin-top:26px">Abrir el día 1</button>`;
+  const back = obStep>0 ? `<button class="btn ghost" data-act="obBack" style="width:100%;margin-top:10px">Atrás</button>` : "";
+  return `<div style="min-height:92vh;display:flex;flex-direction:column;justify-content:center;padding:24px 0"><div style="text-align:center;margin-bottom:22px">${dots}</div>${body}${next}${back}${obStep===0?`<button class="btn ghost" data-act="obSkip" style="width:100%;margin-top:10px;border:0">Saltar</button>`:""}</div>`;
+}
+
 /* ---------- render y eventos ---------- */
 function render(keepScroll){
   const v = $("#view"), y = window.scrollY;
+  const navEl = document.querySelector("nav"); if (navEl) navEl.style.display = S.welcomed ? "" : "none";
+  if (!S.welcomed){ v.innerHTML = viewWelcome(); window.scrollTo(0,0); return; }
   v.innerHTML = ({hoy:viewHoy,programa:viewPrograma,semana:viewSemana,cambio:viewCambio,metas:viewMetas}[S.tab]||viewHoy)();
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===S.tab));
   if (keepScroll) window.scrollTo(0,y);
@@ -388,6 +411,11 @@ document.querySelector("nav").addEventListener("click", e=>{ const b=e.target.cl
 document.addEventListener("click", e=>{
   const el = e.target.closest("[data-act]"); if(!el) return;
   const a = el.dataset.act, k = S.cur, st = S.prog[k], P = PROGRAMS[k], total = P.days.length;
+  if (a==="obNext"){ obStep=Math.min(2,obStep+1); render(); return; }
+  if (a==="obBack"){ obStep=Math.max(0,obStep-1); render(); return; }
+  if (a==="obSkip"){ S.welcomed=true; save(); render(); return; }
+  if (a==="obPick"){ S.cur=el.dataset.k; save(); render(); return; }
+  if (a==="obDone"){ S.welcomed=true; S.tab="programa"; S.prog[S.cur].sel=1; save(); render(); window.scrollTo(0,0); return; }
   if (a==="openDay"){ S.cur=el.dataset.k; S.prog[S.cur].sel=+el.dataset.n; S.tab="programa"; save(); render(); window.scrollTo(0,0); return; }
   if (a==="prog"){ S.cur=el.dataset.k; save(); render(); return; }
   if (a==="selDay"){ st.sel=+el.dataset.n; save(); render(); $("#daycard").scrollIntoView({behavior:"smooth",block:"start"}); return; }
@@ -411,7 +439,7 @@ document.addEventListener("click", e=>{
   if (a==="addWin"){ const t=$("#wt").value.trim(); if(t){ S.wins.push({id:uid(),t,d:today()}); save(); render(true);} return; }
   if (a==="delWin"){ S.wins=S.wins.filter(x=>x.id!==el.dataset.id); save(); render(true); return; }
   if (a==="backup"){ const txt=JSON.stringify(S); const bk=$("#bk"); bk.value=txt; try{ navigator.clipboard.writeText(txt).then(()=>setMsg("Copia copiada. Guárdala en un lugar seguro, por ejemplo en tus notas."),()=>{bk.select(); setMsg("Selecciona y copia el texto de la caja.");}); }catch(err){ bk.select(); setMsg("Selecciona y copia el texto de la caja."); } return; }
-  if (a==="restore"){ try{ const o=JSON.parse($("#bk").value); if(!o||typeof o!=="object"||!o.prog) throw 0; S=Object.assign(fresh(),o); save(); render(); setTimeout(()=>setMsg("Copia restaurada."),0);}catch(err){ setMsg("No se pudo restaurar: la copia no es válida."); } return; }
+  if (a==="restore"){ try{ const o=JSON.parse($("#bk").value); if(!o||typeof o!=="object"||!o.prog) throw 0; S=Object.assign(fresh(),o); S.welcomed=true; save(); render(); setTimeout(()=>setMsg("Copia restaurada."),0);}catch(err){ setMsg("No se pudo restaurar: la copia no es válida."); } return; }
   if (a==="wipe"){ if(el.dataset.c==="1"){ S=fresh(); save(); render(); } else { el.dataset.c="1"; el.textContent="Pulsa otra vez para borrar todo"; } return; }
 });
 document.addEventListener("input", e=>{
