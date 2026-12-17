@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F7F2EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ritual hábitos</title>
+<meta name="claude:search" content="App de hábitos para el móvil. Incluye programas guiados de 21 y 30 días con una acción diaria, un medidor de orden, claridad y energía, planner semanal, metas y registro de logros. Tonos marfil y cacao. Parecida a un habit tracker o diario guiado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;1,400;1,500&family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* Plan: marfil cálido, cacao y terracota; Lora cursiva para títulos, Poppins para texto. Columna única de móvil con barra de pestañas inferior. Un solo tema. */
+:root{--ivory:#F7F2EA;--sand:#E8DCC8;--sand2:#EFE6D6;--cocoa:#3B2A22;--terra:#B8735A;--gold:#A88B5E;--muted:#6F6055;--line:#D9CBB4;--card:#FFFDF9;--serif:'Lora',Georgia,serif;--sans:'Poppins',system-ui,sans-serif;color-scheme:light}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ivory);color:var(--cocoa);font-family:var(--sans);font-weight:300;-webkit-text-size-adjust:100%}
+body{padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--terra);outline-offset:2px}
+.cap{font-weight:500;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--terra)}
+h1,h2,h3{font-family:var(--serif);font-weight:400;font-style:italic;margin:0;text-wrap:balance}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:12px}
+.card h2{font-size:21px;margin:2px 0 10px}
+.muted{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.btn{border:0;border-radius:999px;padding:11px 18px;background:var(--cocoa);color:var(--ivory);font-weight:500;font-size:14px}
+.btn.terra{background:var(--terra);color:#fff}
+.btn.ghost{background:transparent;color:var(--cocoa);border:1px solid var(--line)}
+.btn.sm{padding:8px 14px;font-size:13px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--ivory);padding:10px 12px;font-size:14px;min-width:0}
+textarea{min-height:100px;resize:vertical}
+.chk{appearance:none;flex:none;width:22px;height:22px;border:1.4px solid var(--gold);border-radius:7px;background:transparent;display:grid;place-items:center;cursor:pointer;margin:0}
+.chk:checked{background:var(--terra);border-color:var(--terra)}
+.chk:checked::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.empty{color:var(--muted);font-size:13px;padding:6px 0}
+</style>
+</head>
+<body>
+<main id="view"></main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav .in{display:flex;max-width:560px;width:100%}
+nav button{flex:1;background:none;border:0;padding:8px 2px;font-size:11px;letter-spacing:.04em;color:var(--muted);display:grid;gap:3px;justify-items:center;font-weight:400}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--terra);font-weight:500}
+</style>
+<nav aria-label="Secciones"><div class="in">
+  <button data-tab="hoy"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Hoy</button>
+  <button data-tab="programa"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>Programa</button>
+  <button data-tab="semana"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Semana</button>
+  <button data-tab="cambio"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Cambio</button>
+  <button data-tab="metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg>Metas</button>
+</div></nav>
+
+<script>
+const PROGRAMS = {"p21": {"name": "21 días", "tag": "Crea el hábito", "days": [{"n": 1, "week": 1, "title": "Escribe una carta a tu yo de hoy", "action": "Escribe una carta a la persona que eres hoy: cómo estás, qué te pesa, qué quieres cambiar y qué te gustaría sentir dentro de 21 días. Después, puntúa tu punto de partida.", "why": "Ponerlo por escrito fija tu punto de partida. Dentro de tres semanas podrás compararlo y ver el cambio con tus propias palabras y con números.", "steps": ["Empieza con «Hola, yo de hoy…» y escribe sin filtro durante 10 minutos.", "Puntúa de 1 a 10 tu orden, tu claridad y tu energía en el medidor.", "Guarda la carta: la releerás el día 21."], "question": "¿Qué quiero sentir dentro de 21 días?"}, {"n": 2, "week": 1, "title": "Vacía la cabeza", "action": "Escribe durante 10 minutos todo lo que tienes en la cabeza: tareas, preocupaciones, ideas, cosas pendientes.", "why": "Lo que no está escrito sigue ocupando espacio mental. Sacarlo al papel reduce la sensación de saturación y te permite decidir con calma.", "steps": ["Pon un temporizador de 10 minutos.", "Escribe sin ordenar ni juzgar, solo vuelca.", "Subraya lo que realmente depende de ti."], "question": "¿Qué es lo que más me pesaba y no sabía que me pesaba?"}, {"n": 3, "week": 1, "title": "Tus 3 prioridades", "action": "Elige solo tres cosas que, si las haces hoy, harán que el día haya valido la pena.", "why": "Una lista infinita genera ruido. Limitarla a tres te obliga a decidir y te da la sensación de avance real.", "steps": ["Mira tu lista de ayer y elige lo esencial.", "Escribe solo tres, la primera, la más importante.", "Empieza por esa antes de abrir el móvil o el correo."], "question": "¿Cuál de las tres me da más tranquilidad al terminarla?"}, {"n": 4, "week": 1, "title": "Ordena un rincón", "action": "Elige un solo rincón (un cajón, el escritorio, la mesilla) y déjalo ordenado en 10 minutos.", "why": "El entorno influye en cómo te sientes y en lo que haces. Un espacio ordenado reduce la fricción para empezar.", "steps": ["Elige un rincón pequeño y hazle una foto «antes».", "Saca todo, quédate solo con lo que usas.", "Colócalo con criterio y haz la foto «después»."], "question": "¿Cómo me siento al ver ese rincón ordenado?"}, {"n": 5, "week": 1, "title": "Prepara tu semana", "action": "Dedica 10 minutos a planificar la próxima semana: compromisos, tus 3 prioridades y un hueco protegido para lo que más importa.", "why": "Decidir de antemano reduce el desgaste de elegir cada día y hace que lo importante tenga sitio antes de que llegue el ruido.", "steps": ["Mira tus compromisos fijos de la próxima semana.", "Escribe tus 3 prioridades de la semana.", "Reserva en la agenda un hueco concreto para cada una."], "question": "¿Qué quiero que esté resuelto al final de la semana?"}, {"n": 6, "week": 1, "title": "Suelta una carga", "action": "Elige una tarea, compromiso o hábito que te drena y elimínalo, delégalo o simplifícalo esta semana.", "why": "Para ganar orden no basta con añadir: también hay que quitar. Soltar una carga libera tiempo y energía de inmediato, y es un cambio que se nota ya.", "steps": ["Haz una lista de lo que más te drena esta semana.", "Para cada cosa decide: eliminar, delegar o simplificar.", "Ejecuta una hoy mismo, aunque sea pequeña."], "question": "¿Qué espacio me ha dejado soltar esto?"}, {"n": 7, "week": 1, "title": "Revisión de la semana 1", "action": "Mira lo que has montado esta semana y compara tu medidor con el del día 1.", "why": "Revisar es lo que convierte la práctica en aprendizaje. Sin revisión, repites sin mejorar.", "steps": ["Cuenta cuántos días has hecho la acción.", "Vuelve a puntuar orden, claridad y energía y compara con el día 1.", "Elige un ajuste pequeño para la semana 2."], "question": "¿Qué ha cambiado ya en mi día a día?"}, {"n": 8, "week": 2, "title": "Escribe tu porqué", "action": "Define por qué quieres este cambio, con tus propias palabras, en una frase que puedas leer cada mañana.", "why": "Un porqué claro te sostiene cuando la motivación baja. Sin él, el hábito depende solo de las ganas.", "steps": ["Completa: «Quiero cambiar esto porque…»", "Reescríbela hasta que suene a ti.", "Déjala visible: nota en el móvil o en el espejo."], "question": "¿Qué cambiaría en mi día a día si esto ya fuera un hábito?"}, {"n": 9, "week": 2, "title": "Diseña tu mañana", "action": "Define una mañana sencilla de tres pasos, que puedas repetir incluso en un día complicado.", "why": "La mañana marca el tono del día. Una secuencia corta y fija evita decidir con sueño y te da un buen arranque.", "steps": ["Elige tres acciones: por ejemplo, agua, moverte 10 minutos, tus 3 prioridades.", "Colócalas en orden y calcula cuánto duran.", "Haz la prueba mañana y ajusta lo que sobre."], "question": "¿Qué parte de mi mañana actual me quita energía?"}, {"n": 10, "week": 2, "title": "Ancla tu hábito", "action": "Engancha el hábito nuevo a algo que ya haces siempre, para no depender de la memoria.", "why": "Los hábitos se sostienen mejor cuando tienen un «disparador» que ya existe: después de X, hago Y.", "steps": ["Elige algo que haces todos los días (café, cepillarte los dientes).", "Completa: «Después de…, voy a…»", "Hazlo hoy y fíjate en cómo se siente."], "question": "¿Qué rutina diaria es mi mejor ancla?"}, {"n": 11, "week": 2, "title": "Hazlo pequeño", "action": "Reduce tu hábito a la versión mínima: algo que puedas hacer en dos minutos, aunque no tengas energía.", "why": "Empezar es lo difícil. Una versión pequeña baja la barrera y mantiene la racha viva incluso en días malos.", "steps": ["Toma tu hábito objetivo.", "Redúcelo hasta que casi dé risa de lo fácil que es.", "Hazlo hoy y celebra que empezaste."], "question": "¿Cuál es mi versión mínima que nunca me puede fallar?"}, {"n": 12, "week": 2, "title": "Prepara la noche anterior", "action": "Deja listo esta noche lo que necesitarás mañana: ropa, bolso, agenda y tus 3 prioridades.", "why": "Decidir cansa. Si lo dejas preparado, mañana solo tienes que ejecutar.", "steps": ["Anota tus 3 prioridades de mañana.", "Prepara lo físico: ropa, bolso, documentos.", "Deja el móvil cargando lejos de la cama."], "question": "¿Qué me habría ahorrado tiempo esta mañana?"}, {"n": 13, "week": 2, "title": "Quita una fricción", "action": "Identifica algo que te distrae o te frena y haz que sea un poco más difícil de hacer.", "why": "Si lo bueno es fácil y lo que te distrae es difícil, tu entorno trabaja a tu favor.", "steps": ["Detecta tu distracción principal.", "Añádele un paso: desinstalar, silenciar, guardar lejos.", "Pon visible y a mano lo que sí quieres hacer."], "question": "¿Qué distracción me roba más tiempo sin que me dé cuenta?"}, {"n": 14, "week": 2, "title": "Revisión de la semana 2", "action": "Revisa tus rutinas: qué se mantiene, qué se cae y qué conviene simplificar.", "why": "Ajustar a tiempo evita abandonar. Un hábito que no encaja se cambia, no se abandona.", "steps": ["Cuenta tus días hechos desde el inicio.", "Puntúa de nuevo tu medidor y compara con los días 1 y 7.", "Decide un cambio para la semana 3."], "question": "¿Qué hábito me está funcionando mejor sin esfuerzo?"}, {"n": 15, "week": 3, "title": "Celebra el avance", "action": "Date una recompensa inmediata y pequeña cada vez que cumplas tu hábito.", "why": "Lo que se celebra se repite. Asociar un gesto agradable al hábito ayuda a que se quede.", "steps": ["Elige una recompensa sana: un té, una canción, una marca en el tracker.", "Dátela justo después de hacer el hábito.", "Dite en voz alta: «Lo he hecho»."], "question": "¿Qué recompensa me motiva de verdad?"}, {"n": 16, "week": 3, "title": "Plan B para días malos", "action": "Prepara qué harás cuando todo se complique: una versión mínima y una frase de reenganche.", "why": "Todos tenemos días malos. Lo que marca la diferencia es no abandonar tras uno: nunca falles dos días seguidos.", "steps": ["Escribe: «Si no puedo hacer X, haré la versión mínima Y».", "Define tu frase de reenganche para volver mañana.", "Guárdala donde la veas en un mal día."], "question": "¿Qué suele hacer que me salte un día?"}, {"n": 17, "week": 3, "title": "Mira tu dinero 10 minutos", "action": "Revisa tus gastos de esta semana y anota una decisión pequeña para la próxima.", "why": "El hábito de mirar tu dinero con calma reduce el estrés y te da control. No necesitas saber de finanzas: solo mirar con regularidad.", "steps": ["Abre tu banco o app y repasa los últimos 7 días.", "Marca un gasto que repetirías y otro que no.", "Elige una decisión: ahorrar, recortar o revisar algo."], "question": "¿Qué descubro cuando miro mi dinero sin juzgarme?"}, {"n": 18, "week": 3, "title": "Tu día modelo", "action": "Vive hoy tu día modelo de principio a fin: tu mañana diseñada, tus 3 prioridades, tu hábito y tu cierre de noche.", "why": "Ensayar el día completo te demuestra que tu sistema funciona y te da una referencia clara de cómo se siente vivir con orden.", "steps": ["Repasa tu mañana, tus prioridades y tu cierre de noche.", "Sigue el plan completo durante todo el día.", "Al final, anota qué ha funcionado y qué ajustar."], "question": "¿Cómo me he sentido viviendo un día con mi sistema?"}, {"n": 19, "week": 3, "title": "Descansa de verdad", "action": "Reserva un rato de desconexión consciente, sin pantallas ni obligaciones.", "why": "Descansar no es perder tiempo. Es parte del proceso para sostener el cambio.", "steps": ["Elige 30 a 60 minutos sin pantallas.", "Haz algo que te recargue de verdad.", "Anota cómo te sientes al terminar."], "question": "¿Qué me recarga más de lo que creía?"}, {"n": 20, "week": 3, "title": "Quién estás siendo", "action": "Escribe una frase de identidad: la persona que estás construyendo con estos hábitos.", "why": "Los hábitos duran más cuando forman parte de quién eres, no solo de lo que haces: «soy una persona que…».", "steps": ["Completa: «Soy una persona que…»", "Piensa en tres pruebas de que ya lo eres.", "Léela en voz alta."], "question": "¿Qué pruebas tengo de que ya estoy cambiando?"}, {"n": 21, "week": 3, "title": "Carta a tu yo después de 21 días", "action": "Relee la carta del día 1, vuelve a puntuarte y escribe una carta a tu yo de después de estos 21 días.", "why": "Comparar tu punto de partida con el de ahora hace visible el cambio. La carta fija lo aprendido y marca lo que sigue: 21 días son un arranque, no el final.", "steps": ["Relee tu carta del día 1 y puntúa de nuevo orden, claridad y energía.", "Escribe la carta: qué ha cambiado, de qué estás orgulloso u orgullosa y qué vas a mantener.", "Elige el hábito que te llevas y celébralo."], "question": "¿Qué le diría a quien era hace 21 días?"}], "weeks": [{"n": 1, "name": "Orden", "challenge": "Termina la semana con la próxima semana planificada y un rincón ordenado, con foto antes y después."}, {"n": 2, "name": "Rutinas", "challenge": "Vive tres mañanas seguidas con tu rutina de tres pasos, sin saltarte ninguna."}, {"n": 3, "name": "Constancia", "challenge": "Cumple tu hábito, aunque sea en su versión mínima, cinco días de esta semana."}]}, "p30": {"name": "30 días", "tag": "Cambia tu vida, paso a paso", "days": [{"n": 1, "week": 1, "title": "Escribe una carta a tu yo de hoy", "action": "Escribe una carta a la persona que eres hoy: cómo estás en cada área de tu vida, qué quieres cambiar y qué quieres sentir dentro de 30 días. Después, puntúa tu punto de partida.", "why": "Ponerlo por escrito y con números fija tu punto de partida. Dentro de 30 días podrás compararlo y ver el cambio con tus propias palabras.", "steps": ["Puntúa del 1 al 10 tu trabajo, dinero, salud, relaciones, orden, descanso y tiempo para ti.", "Escribe la carta sin filtro durante 10 minutos: cómo estás y qué quieres cambiar.", "Puntúa orden, claridad, energía y dinero en el medidor y guarda la carta."], "question": "¿Qué quiero sentir dentro de 30 días?"}, {"n": 2, "week": 1, "title": "Imagina dentro de un año", "action": "Escribe cómo sería un día normal de tu vida dentro de un año si las cosas fueran como quieres.", "why": "Visualizar con detalle convierte un deseo vago en algo concreto que puedes empezar a construir.", "steps": ["Describe la mañana, la tarde y la noche de ese día.", "Anota dónde estás, con quién y qué haces.", "Subraya lo que hoy ya existe y lo que falta."], "question": "¿Qué detalle de ese día me ilusiona más?"}, {"n": 3, "week": 1, "title": "Elige tu prioridad", "action": "De todo lo que quieres cambiar, elige una única área en la que enfocarte durante estos 30 días.", "why": "Cambiarlo todo a la vez suele acabar en abandono. Una prioridad clara concentra tu energía.", "steps": ["Mira el área que rodeaste el día 1.", "Pregúntate cuál, si mejora, haría mejorar a las demás.", "Escríbela en una frase y ponla a la vista."], "question": "¿Por qué esta área y no otra?"}, {"n": 4, "week": 1, "title": "Ponle fecha a tu objetivo", "action": "Convierte tu prioridad en un objetivo concreto, medible y con fecha dentro de los próximos 90 días.", "why": "Un objetivo sin fecha ni medida es una intención. Con ambas, sabes si avanzas.", "steps": ["Completa: «En 90 días quiero…»", "Añade cómo lo medirás: un número, un hecho, una señal.", "Anótalo en la pestaña Metas de la app."], "question": "¿Cómo sabré, sin dudar, que lo he conseguido?"}, {"n": 5, "week": 1, "title": "Divídelo en pasos", "action": "Parte tu objetivo en cinco pasos pequeños y ordénalos de menor a mayor esfuerzo.", "why": "Un objetivo grande paraliza. Los pasos pequeños dan un siguiente movimiento claro cada día.", "steps": ["Escribe cinco pasos que te acerquen.", "Ordénalos del más fácil al más difícil.", "Programa el primero en tu agenda para esta semana."], "question": "¿Cuál es el primer paso que puedo dar en menos de diez minutos?"}, {"n": 6, "week": 1, "title": "Detecta lo que te frena", "action": "Escribe la frase que más te repites para no empezar («no tengo tiempo», «ya lo intenté») y cuestiónala.", "why": "Muchas veces el freno es una frase que damos por cierta. Verla escrita permite revisarla.", "steps": ["Anota tu frase de freno tal cual suena.", "Escribe un ejemplo en que no fue del todo cierta.", "Reescríbela en una versión más útil."], "question": "¿Qué haría diferente si esa frase no fuera cierta?"}, {"n": 7, "week": 1, "title": "Revisión de la semana 1", "action": "Mira lo que has descubierto esta semana y confirma tu prioridad y tu objetivo.", "why": "Revisar convierte las ideas en decisiones. Es el momento de ajustar antes de seguir.", "steps": ["Relee tus notas de los seis días.", "Confirma o ajusta tu objetivo de 90 días.", "Puntúa tu medidor y compara con el día 1. Elige un ajuste para la semana 2."], "question": "¿Qué sé hoy que no sabía hace una semana?"}, {"n": 8, "week": 2, "title": "Diseña tu mañana ideal", "action": "Define una mañana sencilla de tres pasos que te dé energía y empiece el día con rumbo.", "why": "La mañana marca el tono del día. Una secuencia corta y fija evita decidir con sueño.", "steps": ["Elige tres acciones que te sienten bien.", "Ponles orden y calcula cuánto duran.", "Pruébala mañana y ajusta lo que sobre."], "question": "¿Qué parte de mi mañana me quita energía hoy?"}, {"n": 9, "week": 2, "title": "Ancla un hábito", "action": "Engancha un hábito nuevo a algo que ya haces cada día, para no depender de la memoria.", "why": "Los hábitos se sostienen mejor con un disparador existente: después de X, hago Y.", "steps": ["Elige una rutina diaria que ya tienes.", "Completa: «Después de…, voy a…»", "Hazlo hoy y fíjate en cómo se siente."], "question": "¿Cuál es mi mejor ancla para este hábito?"}, {"n": 10, "week": 2, "title": "Una noche con intención", "action": "Crea una pequeña rutina de cierre del día: preparar mañana y reducir pantallas antes de dormir.", "why": "Cómo terminas el día influye en cómo empiezas el siguiente. Un cierre fijo ayuda a desconectar.", "steps": ["Deja listo lo de mañana: ropa, bolso, 3 prioridades.", "Elige una hora para apartar las pantallas.", "Haz algo tranquilo que te guste antes de dormir."], "question": "¿Qué me ayuda de verdad a desconectar?"}, {"n": 11, "week": 2, "title": "Muévete cada día", "action": "Haz 10 minutos de movimiento que te apetezcan, sin objetivo de rendimiento.", "why": "El movimiento regular mejora la energía y el ánimo, y se enlaza fácilmente con otros hábitos.", "steps": ["Elige algo que no sea una obligación.", "Pon un temporizador de 10 minutos.", "Anótalo como hecho, aunque sea poco."], "question": "¿Cómo me siento después de moverme?"}, {"n": 12, "week": 2, "title": "Una decisión amable con tu comida", "action": "Añade a tu día algo que te siente bien, sin dietas, sin restricciones y sin prohibir nada.", "why": "Sumar suele ser más sostenible que quitar. Una decisión pequeña y agradable construye una relación tranquila con la comida.", "steps": ["Elige algo que te guste y te siente bien.", "Inclúyelo hoy en una de tus comidas.", "Fíjate en cómo te sientes después."], "question": "¿Qué me hace sentir bien cuando lo incluyo?"}, {"n": 13, "week": 2, "title": "Quita una fricción digital", "action": "Identifica la distracción digital que más te roba tiempo y hazla un poco más difícil.", "why": "Si lo que distrae es fácil y lo que importa es difícil, el entorno trabaja en tu contra.", "steps": ["Detecta la app o la notificación que más te interrumpe.", "Añade un paso: silenciar, mover o desinstalar.", "Deja a mano lo que sí quieres hacer."], "question": "¿Qué haría con el tiempo que recupero?"}, {"n": 14, "week": 2, "title": "Revisión de la semana 2", "action": "Revisa tus rutinas: qué se mantiene, qué se cae y qué conviene simplificar.", "why": "Ajustar a tiempo evita abandonar. Un hábito que no encaja se cambia, no se descarta.", "steps": ["Cuenta los días que has hecho tu hábito.", "Elige la rutina que más te ayuda y la que sobra.", "Puntúa tu medidor y compara. Decide un cambio para la semana 3."], "question": "¿Qué hábito me funciona mejor sin esfuerzo?"}, {"n": 15, "week": 3, "title": "Ordena un rincón", "action": "Elige un solo rincón (cajón, escritorio, mesilla) y déjalo ordenado en 10 minutos.", "why": "El entorno influye en cómo te sientes y en lo que haces. Un espacio ordenado reduce la fricción.", "steps": ["Saca todo lo del rincón elegido.", "Quédate solo con lo que usas.", "Colócalo con criterio y mira el resultado."], "question": "¿Cómo me siento al ver ese rincón ordenado?"}, {"n": 16, "week": 3, "title": "Bloquea tu tiempo", "action": "Reserva en tu agenda un hueco concreto para el paso de tu objetivo que más importa.", "why": "Lo que no tiene hora suele quedarse para luego. Un bloque en la agenda es un compromiso.", "steps": ["Elige el paso más importante de esta semana.", "Reserva un hueco realista de 30 a 60 minutos.", "Protégelo como una cita con otra persona."], "question": "¿Qué voy a dejar de hacer para proteger este hueco?"}, {"n": 17, "week": 3, "title": "Di no a algo", "action": "Identifica un compromiso que no quieres y decide cómo decir que no con amabilidad.", "why": "Cada sí a algo que no quieres es un no a algo que sí. Poner límites cuida tu tiempo y tu energía.", "steps": ["Piensa en algo que aceptas por compromiso.", "Escribe una frase corta y amable para rechazarlo.", "Dila hoy o prepárala para la próxima vez."], "question": "¿Qué gano si digo no sin sentirme culpable?"}, {"n": 18, "week": 3, "title": "Mira tu dinero", "action": "Anota tus ingresos y tus gastos fijos del mes para ver el panorama completo.", "why": "Mirar el dinero con calma reduce el estrés y da control. No hace falta saber de finanzas: solo mirar.", "steps": ["Apunta lo que entra cada mes.", "Apunta tus gastos fijos: vivienda, facturas, suscripciones.", "Calcula cuánto queda y apúntalo sin juzgarte."], "question": "¿Qué descubro cuando miro mi dinero sin juzgarme?"}, {"n": 19, "week": 3, "title": "Una meta de ahorro pequeña", "action": "Elige una meta de ahorro pequeña y concreta, con cantidad y fecha.", "why": "Una meta pequeña y clara es más fácil de cumplir que una grande y difusa, y crea el hábito de ahorrar.", "steps": ["Elige para qué quieres ahorrar.", "Fija una cantidad realista y una fecha.", "Decide cuándo apartarás ese dinero cada mes."], "question": "¿Qué me aportaría alcanzar esa meta?"}, {"n": 20, "week": 3, "title": "Revisa tus suscripciones", "action": "Repasa tus suscripciones y gastos pequeños y elimina uno que no te aporte nada.", "why": "Los gastos pequeños y repetidos pasan desapercibidos. Revisarlos libera dinero sin esfuerzo.", "steps": ["Abre tu banco o tus apps y lista las suscripciones.", "Marca la que menos usas.", "Cancélala o apunta la fecha para hacerlo."], "question": "¿Qué hago con ese dinero ahora?"}, {"n": 21, "week": 3, "title": "Revisión de la semana 3", "action": "Mira cómo han ido tu orden, tu tiempo y tu dinero, y ajusta lo que haga falta.", "why": "Revisar mantiene los cambios vivos. Es mejor corregir pronto que abandonar.", "steps": ["Cuenta tus días hechos hasta ahora.", "Anota tu mayor avance y tu mayor obstáculo.", "Puntúa tu medidor y compara. Elige un ajuste para la última semana."], "question": "¿Qué ha mejorado más de lo que esperaba?"}, {"n": 22, "week": 4, "title": "Rodéate de lo que suma", "action": "Haz una lista de las personas que te suman y decide a quién dedicarle más tiempo esta semana.", "why": "El entorno social influye en tus hábitos y en tu ánimo. Elegir con quién compartes tu tiempo es una decisión.", "steps": ["Escribe tres personas que te dan energía.", "Elige a una y propón un plan concreto.", "Anota cómo te sientes después."], "question": "¿Quién me ayuda a ser mi mejor versión?"}, {"n": 23, "week": 4, "title": "Pide apoyo", "action": "Cuenta tu objetivo a una persona de confianza y pídele algo concreto que te ayude.", "why": "Decirlo en voz alta crea compromiso. Pedir ayuda no es debilidad: es una estrategia.", "steps": ["Elige a alguien que te apoye de verdad.", "Dile tu objetivo y por qué es importante.", "Pídele algo concreto: una pregunta semanal, un recordatorio."], "question": "¿Qué apoyo necesito para seguir?"}, {"n": 24, "week": 4, "title": "Celebra tus avances", "action": "Repasa lo que has conseguido desde el día 1 y celébralo de una forma pequeña.", "why": "Lo que se celebra se repite. Reconocer el avance alimenta la motivación.", "steps": ["Anota cinco cosas que han cambiado desde el principio.", "Elige una recompensa sana.", "Dátela hoy."], "question": "¿De qué estoy más orgulloso o orgullosa?"}, {"n": 25, "week": 4, "title": "Prepara tu plan B", "action": "Escribe qué harás cuando todo se complique: una versión mínima y una frase para volver.", "why": "Todos tenemos días malos. Lo que marca la diferencia es no abandonar tras uno.", "steps": ["Escribe: «Si no puedo hacer X, haré la versión mínima Y».", "Define tu frase de reenganche.", "Guárdala donde la veas en un mal día."], "question": "¿Qué suele hacer que me salte un día?"}, {"n": 26, "week": 4, "title": "Aprende algo nuevo", "action": "Dedica 15 minutos a aprender algo que te interese y que se relacione con tu objetivo.", "why": "Aprender mantiene la curiosidad y refuerza la sensación de progreso y de capacidad.", "steps": ["Elige un tema, un vídeo o un capítulo corto.", "Dedica 15 minutos sin distracciones.", "Anota una idea que puedas aplicar."], "question": "¿Qué idea voy a aplicar esta semana?"}, {"n": 27, "week": 4, "title": "Quién estás siendo", "action": "Escribe una frase de identidad: la persona que estás construyendo con estos hábitos.", "why": "Los hábitos duran más cuando forman parte de quién eres, no solo de lo que haces.", "steps": ["Completa: «Soy una persona que…»", "Piensa en tres pruebas de que ya lo eres.", "Léela en voz alta."], "question": "¿Qué pruebas tengo de que ya estoy cambiando?"}, {"n": 28, "week": 4, "title": "Tu día modelo", "action": "Vive hoy tu día modelo de principio a fin: tu mañana diseñada, tus prioridades, tu hábito, tu dinero a la vista y tu cierre de noche.", "why": "Ensayar el día completo te demuestra que tu sistema funciona y te da una referencia clara de cómo se siente vivir con orden y rumbo.", "steps": ["Repasa tu mañana, tus prioridades y tu cierre de noche.", "Sigue el plan completo durante todo el día.", "Al final, anota qué ha funcionado y qué ajustar."], "question": "¿Cómo me he sentido viviendo un día con mi sistema?"}, {"n": 29, "week": 4, "title": "Planifica tus próximos 90 días", "action": "Define tres hitos para los próximos 90 días y el primer paso de cada uno.", "why": "El programa termina, el cambio continúa. Un plan corto evita que todo se diluya.", "steps": ["Escribe tres hitos concretos.", "Pon fecha a cada uno.", "Registra el primer paso de cada hito en tus tareas."], "question": "¿Qué quiero haber logrado dentro de tres meses?"}, {"n": 30, "week": 4, "title": "Carta a tu yo después de 30 días", "action": "Relee la carta del día 1, vuelve a puntuarte y escribe una carta a tu yo de después de estos 30 días.", "why": "Comparar tu punto de partida con el de ahora hace visible el cambio. La carta fija lo aprendido y marca lo que sigue: este es el final del programa y el principio de tu nueva rutina.", "steps": ["Relee tu carta del día 1 y puntúa de nuevo tu medidor.", "Escribe la carta: qué ha cambiado, de qué estás orgulloso u orgullosa y qué vas a mantener.", "Elige el hábito que te llevas y celébralo."], "question": "¿Qué le diría a quien era hace 30 días?"}], "weeks": [{"n": 1, "name": "Visión", "challenge": "Escribe tu objetivo a 90 días con fecha y su primer paso, y léelo cada mañana de esta semana."}, {"n": 2, "name": "Energía", "challenge": "Siete días seguidos con tu mañana de tres pasos y tu noche preparada."}, {"n": 3, "name": "Orden y dinero", "challenge": "Apunta cada gasto de la semana sin juzgarte y elimina una suscripción que no uses."}, {"n": 4, "name": "Identidad", "challenge": "Cierra tres hitos para los próximos 90 días, con fecha y primer paso ya hecho."}]}};
+const QUOTES = [
+"Un paso pequeño hoy pesa más que un gran plan mañana.","No necesitas hacerlo perfecto, necesitas hacerlo hoy.","La constancia silenciosa construye cambios visibles.",
+"Empieza donde estás, con lo que tienes.","Cada día que vuelves, eliges quién quieres ser.","Menos ruido, más rumbo.","Tu futuro se parece a tus hábitos de hoy.",
+"Descansar también es avanzar.","Lo importante rara vez es urgente: hazle sitio.","Un día difícil no borra el camino recorrido.","Ordenar fuera ayuda a despejar dentro.",
+"Lo que celebras, se repite.","Mejor un hábito pequeño que un plan enorme.","Hoy es un buen día para volver a empezar.","Claridad primero, velocidad después.",
+"Tú decides qué merece tu energía.","El progreso se mide en días hechos, no en días perfectos.","Pequeñas decisiones, grandes resultados con el tiempo.",
+"Respira, prioriza y da el siguiente paso.","Hacer poco cada día supera a hacer mucho a veces."];
+const QUAD = {1:["Importante y urgente","Hazlo ya"],2:["Importante, no urgente","Planifícalo"],3:["Urgente, no importante","Delega o simplifica"],4:["Ni urgente ni importante","Déjalo o elimínalo"]};
+const KEY = "ritual_habitos_v1";
+const mkProg = () => ({done:{}, steps:{}, notes:{}, sel:1});
+const fresh = () => ({meter:{}, wheel:{before:{},after:{}}, plan90:[{t:"",date:"",step:"",done:false},{t:"",date:"",step:"",done:false},{t:"",date:"",step:"",done:false}], money:{income:"",fixed:[],goal:{t:"",amt:"",date:""}}, challenge:{}, tab:"hoy", cur:"p21", prog:{p21:mkProg(), p30:mkProg()}, tasks:[], goals:[], wins:[], plan:{}, agTab:"tareas", taskView:"list", calSel:null, calMonth:null, weekStart:null, name:""});
+let S = fresh();
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.prog = Object.assign({p21:mkProg(), p30:mkProg()}, o.prog||{}); if (!S.meter) S.meter = {}; const f0 = fresh(); for (const kk of ["wheel","plan90","money","challenge"]) if (!S[kk]) S[kk] = f0[kk]; if (S.tab==="agenda") S.tab="hoy"; } } catch(e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid = () => Math.random().toString(36).slice(2,9);
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
+const today = () => ymd(new Date());
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return ymd(d); };
+const mondayOf = s => { const d = parse(s); const wd = (d.getDay()+6)%7; d.setDate(d.getDate()-wd); return ymd(d); };
+const DOW = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+const MON = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const fmtLong = s => parse(s).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+const dayOfYear = () => { const n = new Date(); return Math.floor((n - new Date(n.getFullYear(),0,0))/864e5); };
+
+function doneCount(k){ return Object.values(S.prog[k].done).filter(Boolean).length; }
+function streaks(k){
+  const total = PROGRAMS[k].days.length, dn = S.prog[k].done;
+  let best=0, run=0; for (let d=1; d<=total; d++){ if(dn[d]){ run++; best=Math.max(best,run);} else run=0; }
+  let last=0; for (let d=total; d>=1; d--) if(dn[d]){ last=d; break; }
+  let cur=0; for (let d=last; d>=1 && dn[d]; d--) cur++;
+  return {cur,best};
+}
+function nextDay(k){ const t = PROGRAMS[k].days.length; for (let d=1; d<=t; d++) if(!S.prog[k].done[d]) return d; return t; }
+
+/* ---------- HOY ---------- */
+function viewHoy(){
+  const t = today(), h = new Date().getHours();
+  const hi = h<6?"Buenas noches":h<13?"Buenos días":h<21?"Buenas tardes":"Buenas noches";
+  const k = S.cur, P = PROGRAMS[k], nd = nextDay(k), d = P.days[nd-1];
+  const pl = S.plan[t] || {p:["","",""],h:false};
+    const gs = S.goals.filter(g=>!g.done).slice(0,3);
+  return `
+  <header style="padding:26px 0 4px">
+    <div class="cap">${esc(fmtLong(t))}</div>
+    <h1 style="font-size:30px;margin-top:6px">${hi}${S.name?", "+esc(S.name):""}</h1>
+  </header>
+  <section class="card" style="background:var(--sand2);border-color:var(--sand)">
+    <div class="cap">Frase del día</div>
+    <p style="font-family:var(--serif);font-style:italic;font-size:19px;line-height:1.45;margin:8px 0 0">${esc(QUOTES[dayOfYear()%QUOTES.length])}</p>
+  </section>
+  <section class="card">
+    <div class="cap">Tu programa · ${esc(P.name)}</div>
+    <h2>Día ${nd}: ${esc(d.title)}</h2>
+    <p class="muted" style="margin:0 0 12px">${esc(d.action)}</p>
+    <button class="btn terra" data-act="openDay" data-k="${k}" data-n="${nd}">Abrir el día de hoy</button>
+  </section>
+  <section class="card">
+    <div class="cap">Mis 3 prioridades de hoy</div>
+    <div style="display:grid;gap:8px;margin-top:10px">
+      ${[0,1,2].map(i=>`<input type="text" data-bind="plan" data-date="${t}" data-i="${i}" value="${esc(pl.p[i]||"")}" placeholder="Prioridad ${i+1}" aria-label="Prioridad ${i+1}">`).join("")}
+    </div>
+    <label class="row" style="margin-top:12px;font-size:14px"><input class="chk" type="checkbox" data-bind="planh" data-date="${t}" ${pl.h?"checked":""}> He hecho mi hábito de hoy</label>
+  </section>
+  <section class="card">
+    <div class="cap">Mis metas</div>
+    ${gs.length?gs.map(g=>`<div style="margin-top:10px"><div class="row" style="justify-content:space-between;font-size:14px"><span>${esc(g.t)}</span><span class="muted">${g.pct}%</span></div><div style="height:6px;background:var(--sand);border-radius:6px;margin-top:5px"><i style="display:block;height:100%;width:${g.pct}%;background:var(--terra);border-radius:6px"></i></div></div>`).join(""):'<div class="empty">Aún no tienes metas. Crea la primera en la pestaña Metas.</div>'}
+  </section>`;
+}
+function taskRow(x){
+  return `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--sand2)">
+    <input class="chk" type="checkbox" data-bind="taskdone" data-id="${x.id}" ${x.done?"checked":""} aria-label="Completar tarea">
+    <div style="flex:1;min-width:0;${x.done?"text-decoration:line-through;color:var(--muted)":""}"><div style="font-size:14.5px">${esc(x.t)}</div>
+    <div class="muted" style="font-size:12px">${x.time?esc(x.time)+" · ":""}${x.date&&x.date!==today()?esc(parse(x.date).toLocaleDateString("es-ES",{day:"numeric",month:"short"}))+" · ":""}${QUAD[x.q][0]}</div></div>
+    <button class="btn ghost sm" data-act="delTask" data-id="${x.id}" aria-label="Borrar tarea">✕</button></div>`;
+}
+
+/* ---------- CAMBIO: rueda, informe, plan 90, dinero, biblioteca ---------- */
+const AREAS = ["Trabajo","Dinero","Salud","Relaciones","Orden","Descanso","Tiempo para ti","Crecimiento"];
+const eur = n => (isFinite(n) ? n : 0).toLocaleString("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+const wv = (w,a) => { const v=(S.wheel[w]||{})[a]; return (v===undefined||v===null||v==="")?"":+v; };
+function radar(){
+  const cx=150, cy=150, R=88, n=AREAS.length;
+  const pt=(i,v)=>{ const a=-Math.PI/2+i*2*Math.PI/n; return [cx+R*v/10*Math.cos(a), cy+R*v/10*Math.sin(a)]; };
+  const poly=w=>AREAS.map((a,i)=>pt(i,wv(w,a)||0).map(x=>x.toFixed(1)).join(",")).join(" ");
+  const rings=[2,4,6,8,10].map(r=>`<polygon points="${AREAS.map((a,i)=>pt(i,r).map(x=>x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#D9CBB4" stroke-width="${r===10?1:.6}"/>`).join("");
+  const axes=AREAS.map((a,i)=>{ const [x,y]=pt(i,10); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#D9CBB4" stroke-width=".6"/>`; }).join("");
+  const labels=AREAS.map((a,i)=>{ const [x,y]=pt(i,11.9); const anc=x<cx-8?"end":x>cx+8?"start":"middle"; return `<text x="${x.toFixed(1)}" y="${(y+3).toFixed(1)}" text-anchor="${anc}" font-size="10" fill="#6F6055" font-family="Poppins,sans-serif">${a}</text>`; }).join("");
+  return `<svg viewBox="-45 0 390 300" role="img" aria-label="Rueda de la vida: antes y después" style="width:100%;max-width:340px;display:block;margin:6px auto">${rings}${axes}
+    <polygon points="${poly("before")}" fill="#A88B5E" fill-opacity=".18" stroke="#A88B5E" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <polygon points="${poly("after")}" fill="#B8735A" fill-opacity=".28" stroke="#B8735A" stroke-width="2"/>${labels}</svg>`;
+}
+function reportText(){
+  const k="p30", st=S.prog[k], n=doneCount(k), sk=streaks(k);
+  const L=[]; L.push("MI CAMBIO EN 30 DÍAS"); L.push("");
+  L.push("Días hechos: "+n+" de 30 · Mejor racha: "+sk.best); L.push("");
+  L.push("Medidor (día 1 → último):");
+  METERS.p30.forEach(([m,nm])=>{ const a=meterVal(k,m,1); let b=""; for(const c of [30,21,14,7]){ if(meterVal(k,m,c)!==""){ b=meterVal(k,m,c); break; } } L.push("  "+nm+": "+(a===""?"–":a)+" → "+(b===""?"–":b)+"  ("+meterDiff(k,m)+")"); });
+  const diffs=AREAS.map(a=>[a,(wv("after",a)||0)-(wv("before",a)||0)]).filter(x=>wv("before",x[0])!==""&&wv("after",x[0])!=="").sort((x,y)=>y[1]-x[1]);
+  if(diffs.length){ L.push(""); L.push("Rueda de la vida — mayor mejora: "+diffs[0][0]+" ("+(diffs[0][1]>0?"+":"")+diffs[0][1]+")"); }
+  if(S.wins.length){ L.push(""); L.push("Mis logros:"); S.wins.slice(-5).forEach(w=>L.push("  · "+w.t)); }
+  const hs=S.plan90.filter(h=>h.t); if(hs.length){ L.push(""); L.push("Mi plan de 90 días:"); hs.forEach(h=>L.push("  · "+h.t+(h.date?" ("+h.date+")":"")+(h.step?" — primer paso: "+h.step:""))); }
+  const c1=(st.notes[1]||"").trim(), c30=(st.notes[30]||"").trim();
+  if(c1){ L.push(""); L.push("Mi carta del día 1:"); L.push(c1); }
+  if(c30){ L.push(""); L.push("Mi carta del día 30:"); L.push(c30); }
+  return L.join("\n");
+}
+function viewCambio(){
+  const k="p30", n=doneCount(k), sk=streaks(k);
+  const wheelRows=AREAS.map(a=>`<span style="text-align:left;font-size:13px">${a}</span>${["before","after"].map(w=>`<input type="number" inputmode="numeric" min="1" max="10" data-bind="wheel" data-w="${w}" data-a="${a}" value="${wv(w,a)}" aria-label="${a}, ${w==="before"?"día 1":"día 30"}" style="padding:8px 2px;text-align:center;min-width:0">`).join("")}`).join("");
+  const mrows=METERS.p30.map(([m,nm])=>{ const a=meterVal(k,m,1); let b=""; for(const c of [30,21,14,7]){ if(meterVal(k,m,c)!==""){ b=meterVal(k,m,c); break; } } return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--sand2)"><span style="font-size:14px">${nm}</span><span class="muted">${a===""?"–":a} → ${b===""?"–":b} <b style="color:var(--terra);font-family:var(--serif);margin-left:6px">${meterDiff(k,m)}</b></span></div>`; }).join("");
+  const inc=+S.money.income||0, fixed=S.money.fixed.reduce((t,x)=>t+(+x.a||0),0), left=inc-fixed;
+  const g=S.money.goal; let need=""; if(+g.amt>0&&g.date){ const days=Math.max(1,Math.ceil((parse(g.date)-parse(today()))/864e5)); const months=Math.max(1,Math.ceil(days/30)); need=`<p style="margin:10px 0 0;font-size:14px">Para llegar a <b>${eur(+g.amt)}</b> en ${months} ${months===1?"mes":"meses"} necesitas apartar <b style="color:var(--terra)">${eur(+g.amt/months)}</b> al mes.</p>`; }
+  const lib=[["Frases para poner límites",["Gracias por pensar en mí, esta vez no puedo.","Ahora mismo no me encaja; si quieres, lo vemos la semana que viene.","Prefiero no comprometerme a algo que no podré hacer bien.","Lo pienso y te digo algo mañana.","Puedo ayudarte con una parte, no con todo.","Ese plazo no me funciona. Puedo tenerlo para el viernes.","Hoy tengo mi tiempo reservado para otra cosa.","Te lo agradezco, pero mi respuesta es no."]],
+    ["Rutina exprés de mañana (10 min)",["1 min: un vaso de agua y abrir la ventana.","3 min: movimiento suave, estirar o caminar.","3 min: escribir tus 3 prioridades del día.","3 min: dar el primer paso de la primera prioridad."]],
+    ["Rutina exprés de noche (10 min)",["2 min: apartar las pantallas.","3 min: anotar tus 3 prioridades de mañana.","3 min: dejar listo lo físico: ropa, bolso, documentos.","2 min: escribir una cosa buena del día."]],
+    ["Guion de revisión semanal (10 min)",["2 min: mirar tus logros de la semana.","2 min: apuntar qué no ha funcionado.","2 min: elegir un solo ajuste.","3 min: escribir tus 3 prioridades de la semana.","1 min: bloquear los huecos en tu agenda."]]];
+  return `<header style="padding:26px 0 8px"><div class="cap">Programa de 30 días</div><h1 style="font-size:28px;margin-top:6px">Tu cambio</h1><p class="muted" style="margin:6px 0 0">Aquí ves lo que ha cambiado y lo que viene después.</p></header>
+
+  <section class="card"><div class="cap">1 · Rueda de la vida</div>
+    <p class="muted" style="margin:6px 0 4px;line-height:1.5">Puntúa de 1 a 10 cada área el día 1 y el día 30. La línea discontinua es tu antes; la rellena, tu después.</p>
+    ${radar()}
+    <div style="display:flex;gap:14px;justify-content:center;font-size:12px" class="muted"><span><i style="display:inline-block;width:14px;border-top:2px dashed #A88B5E;vertical-align:middle"></i> Día 1</span><span><i style="display:inline-block;width:14px;border-top:2px solid #B8735A;vertical-align:middle"></i> Día 30</span></div>
+    <div style="display:grid;grid-template-columns:1fr 64px 64px;gap:6px;align-items:center;margin-top:12px"><span></span><span class="muted" style="text-align:center;font-size:12px">Día 1</span><span class="muted" style="text-align:center;font-size:12px">Día 30</span>${wheelRows}</div></section>
+
+  <section class="card" style="background:var(--sand2);border-color:var(--sand)"><div class="cap">2 · Informe final de tu cambio</div>
+    <div style="display:flex;gap:10px;margin-top:10px;text-align:center"><div style="flex:1"><div style="font-family:var(--serif);font-size:30px;color:var(--terra)">${n}/30</div><div class="muted" style="font-size:11px">días hechos</div></div><div style="flex:1"><div style="font-family:var(--serif);font-size:30px;color:var(--terra)">${sk.best}</div><div class="muted" style="font-size:11px">mejor racha</div></div><div style="flex:1"><div style="font-family:var(--serif);font-size:30px;color:var(--terra)">${S.wins.length}</div><div class="muted" style="font-size:11px">logros</div></div></div>
+    <div style="margin-top:12px">${mrows}</div>
+    <p class="muted" style="font-size:13px;line-height:1.5;margin:12px 0 10px">El informe junta tu medidor, tu rueda, tus logros, tu plan de 90 días y tus dos cartas. Se completa a medida que avanzas.</p>
+    <button class="btn terra" data-act="copyReport">Copiar mi informe</button><div class="muted" id="repmsg" style="font-size:12px;margin-top:8px" role="status"></div></section>
+
+  <section class="card"><div class="cap">3 · Mi plan de 90 días</div>
+    <p class="muted" style="margin:6px 0 4px;line-height:1.5">Tres hitos para los próximos tres meses, cada uno con fecha y un primer paso.</p>
+    ${S.plan90.map((h,i)=>`<div style="padding:12px 0;border-top:1px solid var(--sand2);display:grid;gap:6px">
+      <div class="row"><input class="chk" type="checkbox" data-bind="p90done" data-i="${i}" ${h.done?"checked":""} aria-label="Hito ${i+1} conseguido"><input type="text" data-bind="p90" data-i="${i}" data-f="t" value="${esc(h.t)}" placeholder="Hito ${i+1}: lo que quiero conseguir" aria-label="Hito ${i+1}"></div>
+      <div class="row"><input type="date" data-bind="p90" data-i="${i}" data-f="date" value="${esc(h.date)}" aria-label="Fecha del hito ${i+1}"></div>
+      <input type="text" data-bind="p90" data-i="${i}" data-f="step" value="${esc(h.step)}" placeholder="Primer paso" aria-label="Primer paso del hito ${i+1}"></div>`).join("")}</section>
+
+  <section class="card"><div class="cap">4 · Mi dinero</div>
+    <p class="muted" style="margin:6px 0 10px;line-height:1.5">Orientativo y solo para ti: mirar tus números con calma ya es un avance.</p>
+    <div style="display:grid;gap:8px"><input type="number" inputmode="decimal" data-bind="money" data-f="income" value="${esc(S.money.income)}" placeholder="Ingresos mensuales (€)" aria-label="Ingresos mensuales"></div>
+    <div class="cap" style="margin:16px 0 4px;color:var(--gold)">Gastos fijos del mes</div>
+    ${S.money.fixed.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--sand2)"><span style="flex:1;font-size:14px">${esc(x.n)}</span><span style="font-size:14px">${eur(+x.a)}</span><button class="btn ghost sm" data-act="delFixed" data-id="${x.id}" aria-label="Borrar gasto">✕</button></div>`).join("")||'<div class="empty">Añade vivienda, facturas, suscripciones…</div>'}
+    <div class="row" style="margin-top:10px"><input type="text" id="fxn" placeholder="Concepto" aria-label="Concepto del gasto"><input type="number" inputmode="decimal" id="fxa" placeholder="€" aria-label="Importe" style="max-width:90px"><button class="btn sm" data-act="addFixed">Añadir</button></div>
+    <div class="row" style="justify-content:space-between;margin-top:14px;padding:12px;background:var(--ivory);border-radius:12px"><span style="font-size:14px">Te queda cada mes</span><b style="font-family:var(--serif);font-size:22px;color:${left<0?"#A4472F":"var(--terra)"}" id="moneyleft">${eur(left)}</b></div>
+    <div class="cap" style="margin:16px 0 6px;color:var(--gold)">Mi meta de ahorro</div>
+    <div style="display:grid;gap:8px"><input type="text" data-bind="goalm" data-f="t" value="${esc(g.t)}" placeholder="¿Para qué quiero ahorrar?" aria-label="Para qué ahorro"><div class="row"><input type="number" inputmode="decimal" data-bind="goalm" data-f="amt" value="${esc(g.amt)}" placeholder="Cantidad (€)" aria-label="Cantidad a ahorrar"><input type="date" data-bind="goalm" data-f="date" value="${esc(g.date)}" aria-label="Fecha límite"></div></div>
+    <div id="goalneed">${need}</div></section>
+
+  <section class="card"><div class="cap">5 · Biblioteca de plantillas</div>
+    ${lib.map(([t,l])=>`<details style="border-top:1px solid var(--sand2);padding:10px 0"><summary style="cursor:pointer;font-family:var(--serif);font-style:italic;font-size:17px">${t}</summary><ul style="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:var(--muted)">${l.map(x=>`<li>${x}</li>`).join("")}</ul></details>`).join("")}</section>`;
+}
+function challengeCard(k,wkN){
+  const w=PROGRAMS[k].weeks[wkN-1]; if(!w||!w.challenge) return "";
+  const key=k+"_"+wkN, on=!!S.challenge[key];
+  return `<section class="card" style="border-color:var(--terra)"><div class="cap">Reto de la semana ${wkN}</div>
+    <label class="row" style="align-items:flex-start;margin-top:8px;font-size:14.5px;line-height:1.5"><input class="chk" type="checkbox" data-bind="challenge" data-key="${key}" ${on?"checked":""}><span>${esc(w.challenge)}</span></label></section>`;
+}
+
+/* ---------- PROGRAMA ---------- */
+const METERS = {p21:[["orden","Orden"],["claridad","Claridad"],["energia","Energía"]], p30:[["orden","Orden"],["claridad","Claridad"],["energia","Energía"],["dinero","Dinero"]]};
+const CHECKS = {p21:[1,7,14,21], p30:[1,7,14,21,30]};
+const mkey = (k,m) => k==="p21" ? m : "x30_"+m;
+function meterVal(k,m,c){ const v=(S.meter[mkey(k,m)]||{})[c]; return (v===undefined||v===null||v==="")?"":v; }
+function meterDiff(k,m){
+  const st=meterVal(k,m,1); let last=""; const cs=CHECKS[k].slice(1).reverse();
+  for (const c of cs){ if(meterVal(k,m,c)!==""){ last=meterVal(k,m,c); break; } }
+  if (st===""||last==="") return "–"; const d=last-st; return (d>0?"+":"")+d;
+}
+function meterCard(k){
+  const rows=METERS[k], cs=CHECKS[k], n=cs.length, last=cs[n-1];
+  return `<section class="card"><div class="cap">Mi medidor</div>
+    <p class="muted" style="margin:6px 0 10px;line-height:1.5">Puntúa de 1 a 10 en cada punto de control. Compara el día 1 con el día ${last} y verás tu cambio.</p>
+    <div style="display:grid;grid-template-columns:auto repeat(${n},1fr) auto;gap:6px;align-items:center;font-size:12px;text-align:center">
+      <span></span>${cs.map(c=>`<span class="muted">Día ${c}</span>`).join("")}<span class="muted">Cambio</span>
+      ${rows.map(([m,nm])=>`<span style="text-align:left;font-size:13px">${nm}</span>${cs.map(c=>`<input type="number" inputmode="numeric" min="1" max="10" data-bind="meter" data-k="${k}" data-m="${m}" data-c="${c}" value="${meterVal(k,m,c)}" aria-label="${nm}, día ${c}" style="padding:8px 2px;text-align:center;min-width:0">`).join("")}<b id="chg-${k}-${m}" style="color:var(--terra);font-family:var(--serif)">${meterDiff(k,m)}</b>`).join("")}
+    </div></section>`;
+}
+
+function viewPrograma(){
+  const k = S.cur, P = PROGRAMS[k], st = S.prog[k], total = P.days.length;
+  const n = doneCount(k), sk = streaks(k);
+  const d = P.days[st.sel-1], w = P.weeks[d.week-1], done = !!st.done[d.n], sts = st.steps[d.n]||[];
+  const seg = Object.keys(PROGRAMS).map(x=>`<button class="btn sm ${x===k?"":"ghost"}" style="flex:1" data-act="prog" data-k="${x}">${esc(PROGRAMS[x].name)}</button>`).join("");
+  const dots = P.weeks.map(wk=>`<div style="margin-top:14px"><div class="cap" style="color:var(--gold)">Semana ${wk.n} · ${esc(wk.name)}</div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:8px">${P.days.filter(x=>x.week===wk.n).map(x=>`<button data-act="selDay" data-n="${x.n}" aria-label="Día ${x.n}${st.done[x.n]?", hecho":""}" style="aspect-ratio:1;border-radius:50%;border:1.2px solid ${st.done[x.n]?"var(--terra)":"var(--gold)"};background:${st.done[x.n]?"var(--terra)":"transparent"};color:${st.done[x.n]?"#fff":"var(--muted)"};font-size:13px;padding:0;${st.sel===x.n?"outline:2px solid var(--cocoa);outline-offset:2px":""}">${x.n}</button>`).join("")}</div></div>`).join("");
+  return `
+  <header style="padding:26px 0 8px"><div class="cap">Programas guiados</div><h1 style="font-size:28px;margin-top:6px">${esc(P.name)} · ${esc(P.tag)}</h1></header>
+  <div class="row">${seg}</div>
+  <div class="row" style="margin-top:12px;gap:8px">
+    <div class="card" style="flex:1;margin:0;text-align:center;padding:12px 6px"><div style="font-family:var(--serif);font-size:26px;color:var(--terra)">${n}/${total}</div><div class="muted" style="font-size:11px">días hechos</div></div>
+    <div class="card" style="flex:1;margin:0;text-align:center;padding:12px 6px"><div style="font-family:var(--serif);font-size:26px;color:var(--terra)">${sk.cur}</div><div class="muted" style="font-size:11px">racha</div></div>
+    <div class="card" style="flex:1;margin:0;text-align:center;padding:12px 6px"><div style="font-family:var(--serif);font-size:26px;color:var(--terra)">${sk.best}</div><div class="muted" style="font-size:11px">mejor racha</div></div>
+  </div>
+  <div style="height:6px;background:var(--sand);border-radius:6px;margin-top:12px"><i style="display:block;height:100%;width:${n/total*100}%;background:var(--terra);border-radius:6px"></i></div>
+  ${challengeCard(k,d.week)}
+  ${meterCard(k)}
+  ${dots}
+  <section class="card" id="daycard" style="padding:22px 20px">
+    <div class="cap">Día</div>
+    <div style="font-family:var(--serif);font-style:italic;font-size:54px;line-height:1;color:var(--terra)">${d.n}</div>
+    <h2 style="font-size:23px;margin:4px 0 0">${esc(d.title)}</h2>
+    <div class="cap" style="color:var(--gold);margin-top:8px">Semana ${w.n} · ${esc(w.name)}</div>
+    <div class="cap" style="margin:18px 0 6px">La acción de hoy</div><p style="font-weight:400;font-size:16px;line-height:1.55;margin:0">${esc(d.action)}</p>
+    <div class="cap" style="margin:18px 0 6px">Por qué funciona</div><p class="muted" style="font-size:14px;line-height:1.6;margin:0">${esc(d.why)}</p>
+    <div class="cap" style="margin:18px 0 8px">Cómo hacerlo</div>
+    <div style="display:grid;gap:9px">${d.steps.map((s,i)=>`<label class="row" style="align-items:flex-start;font-size:14px;line-height:1.5"><input class="chk" type="checkbox" data-bind="step" data-n="${d.n}" data-i="${i}" ${sts[i]?"checked":""}><span>${esc(s)}</span></label>`).join("")}</div>
+    <div class="cap" style="margin:18px 0 6px">Para cerrar el día</div>
+    <p style="font-family:var(--serif);font-style:italic;font-size:16px;line-height:1.45;margin:0 0 10px">${esc(d.question)}</p>
+    <textarea data-bind="note" data-n="${d.n}" placeholder="Escribe aquí…" aria-label="Tu reflexión">${esc(st.notes[d.n]||"")}</textarea>
+    <div class="row" style="margin-top:16px">
+      <button class="btn ghost" data-act="dayPrev" ${d.n===1?"disabled style='opacity:.4'":""} aria-label="Día anterior">←</button>
+      <button class="btn ${done?"terra":""}" style="flex:1" data-act="toggleDone">${done?"Día hecho ✓":"Marcar día como hecho"}</button>
+      <button class="btn ghost" data-act="dayNext" ${d.n===total?"disabled style='opacity:.4'":""} aria-label="Día siguiente">→</button>
+    </div>
+  </section>`;
+}
+
+/* ---------- AGENDA ---------- */
+function viewAgenda(){
+  const sub = ["tareas","calendario"].map(x=>`<button class="btn sm ${S.agTab===x?"":"ghost"}" style="flex:1" data-act="agTab" data-v="${x}">${x==="tareas"?"Tareas":"Calendario"}</button>`).join("");
+  return `<header style="padding:26px 0 8px"><div class="cap">Agenda</div><h1 style="font-size:28px;margin-top:6px">Tu tiempo, en orden</h1></header>
+  <div class="row">${sub}</div>${S.agTab==="tareas"?viewTareas():viewCal()}`;
+}
+function addForm(date){
+  return `<section class="card"><div class="cap">Nueva tarea</div>
+    <div style="display:grid;gap:8px;margin-top:10px">
+      <input type="text" id="nt" placeholder="¿Qué tienes que hacer?" aria-label="Título de la tarea">
+      <div class="row"><input type="date" id="nd" value="${date||""}" aria-label="Fecha"><input type="time" id="ntm" aria-label="Hora"></div>
+      <select id="nq" aria-label="Prioridad">${[1,2,3,4].map(q=>`<option value="${q}" ${q===2?"selected":""}>${QUAD[q][0]}</option>`).join("")}</select>
+      <button class="btn terra" data-act="addTask">Añadir tarea</button>
+    </div></section>`;
+}
+function viewTareas(){
+  const t = today();
+  const open = S.tasks.filter(x=>!x.done), dn = S.tasks.filter(x=>x.done);
+  const tog = ["list","quad"].map(x=>`<button class="btn sm ${S.taskView===x?"":"ghost"}" data-act="taskView" data-v="${x}">${x==="list"?"Lista":"Cuadrantes"}</button>`).join("");
+  let body;
+  if (S.taskView==="quad"){
+    body = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">${[1,2,3,4].map(q=>`<div class="card" style="margin:0;padding:12px;background:${q===1?"#F6E3DB":q===2?"var(--sand2)":"var(--card)"}"><div class="cap" style="font-size:10px">${QUAD[q][0]}</div><div class="muted" style="font-size:11px;margin-bottom:6px">${QUAD[q][1]}</div>${open.filter(x=>x.q===q).map(x=>`<div class="row" style="padding:5px 0"><input class="chk" type="checkbox" data-bind="taskdone" data-id="${x.id}" aria-label="Completar"><span style="font-size:13px;line-height:1.35">${esc(x.t)}</span></div>`).join("")||'<div class="empty" style="font-size:12px">Vacío</div>'}</div>`).join("")}</div>`;
+  } else {
+    const grp = [["Atrasadas",open.filter(x=>x.date&&x.date<t)],["Hoy",open.filter(x=>x.date===t)],["Próximas",open.filter(x=>x.date&&x.date>t)],["Sin fecha",open.filter(x=>!x.date)]];
+    body = grp.map(([n,l])=>l.length?`<section class="card"><div class="cap">${n}</div>${l.sort((a,b)=>(a.date||"9").localeCompare(b.date||"9")||(a.time||"").localeCompare(b.time||"")).map(taskRow).join("")}</section>`:"").join("") || '<section class="card"><div class="empty">Aún no tienes tareas. Añade la primera.</div></section>';
+  }
+  return `<div class="row" style="margin-top:12px">${tog}</div>${addForm(t)}${body}
+  ${dn.length?`<section class="card"><div class="cap">Hechas (${dn.length})</div>${dn.slice(-8).reverse().map(taskRow).join("")}</section>`:""}`;
+}
+function viewCal(){
+  const t = today();
+  if (!S.calMonth) S.calMonth = t.slice(0,7);
+  if (!S.calSel) S.calSel = t;
+  const [y,m] = S.calMonth.split("-").map(Number);
+  const first = new Date(y,m-1,1), lead = (first.getDay()+6)%7, dim = new Date(y,m,0).getDate();
+  const cells = [];
+  for (let i=0;i<lead;i++) cells.push("<div></div>");
+  for (let d=1; d<=dim; d++){
+    const ds = y+"-"+pad(m)+"-"+pad(d), has = S.tasks.some(x=>x.date===ds&&!x.done), sel = ds===S.calSel;
+    cells.push(`<button data-act="calSel" data-d="${ds}" style="aspect-ratio:1;border-radius:12px;border:1px solid ${sel?"var(--cocoa)":"transparent"};background:${ds===t?"var(--sand)":"transparent"};padding:0;font-size:13px;position:relative">${d}${has?'<i style="position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--terra)"></i>':""}</button>`);
+  }
+  const list = S.tasks.filter(x=>x.date===S.calSel).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  return `<section class="card">
+    <div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-act="calMove" data-v="-1" aria-label="Mes anterior">←</button><h2 style="margin:0;text-transform:capitalize">${MON[m-1]} ${y}</h2><button class="btn ghost sm" data-act="calMove" data-v="1" aria-label="Mes siguiente">→</button></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center">${["L","M","X","J","V","S","D"].map(x=>`<div class="muted" style="font-size:11px">${x}</div>`).join("")}${cells.join("")}</div>
+  </section>
+  <section class="card"><div class="cap">${esc(fmtLong(S.calSel))}</div>${list.length?list.map(taskRow).join(""):'<div class="empty">Sin tareas este día.</div>'}</section>
+  ${addForm(S.calSel)}`;
+}
+
+/* ---------- SEMANA ---------- */
+function viewSemana(){
+  if (!S.weekStart) S.weekStart = mondayOf(today());
+  const ws = S.weekStart, t = today(), wk = S.plan["w"+ws] || {win:"",adj:""};
+  const a = parse(ws), b = parse(addDays(ws,6));
+  const rows = DOW.map((nm,i)=>{
+    const ds = addDays(ws,i), pl = S.plan[ds]||{p:["","",""],h:false};
+    return `<div class="card" style="${ds===t?"border-color:var(--terra)":""}"><div class="row" style="justify-content:space-between"><div><div style="font-family:var(--serif);font-style:italic;font-size:18px">${nm}</div><div class="muted" style="font-size:12px">${parse(ds).getDate()} de ${MON[parse(ds).getMonth()]}</div></div>
+      <label class="row muted" style="font-size:12px">Hábito <input class="chk" type="checkbox" data-bind="planh" data-date="${ds}" ${pl.h?"checked":""}></label></div>
+      <div style="display:grid;gap:6px;margin-top:10px">${[0,1,2].map(j=>`<input type="text" data-bind="plan" data-date="${ds}" data-i="${j}" value="${esc(pl.p[j]||"")}" placeholder="Prioridad ${j+1}" aria-label="${nm}, prioridad ${j+1}">`).join("")}</div></div>`;
+  }).join("");
+  return `<header style="padding:26px 0 8px"><div class="cap">Planner semanal</div><h1 style="font-size:28px;margin-top:6px">Tu semana</h1></header>
+  <div class="row" style="justify-content:space-between"><button class="btn ghost sm" data-act="weekMove" data-v="-7" aria-label="Semana anterior">←</button><div class="muted" style="font-size:13px">${a.getDate()} ${MON[a.getMonth()].slice(0,3)} – ${b.getDate()} ${MON[b.getMonth()].slice(0,3)}</div><button class="btn ghost sm" data-act="weekMove" data-v="7" aria-label="Semana siguiente">→</button></div>
+  ${rows}
+  <section class="card"><div class="cap">Cierre de la semana</div><div style="display:grid;gap:8px;margin-top:10px">
+    <input type="text" data-bind="weekwin" data-ws="${ws}" value="${esc(wk.win)}" placeholder="Mi logro de la semana" aria-label="Mi logro de la semana">
+    <input type="text" data-bind="weekadj" data-ws="${ws}" value="${esc(wk.adj)}" placeholder="Un ajuste para la próxima" aria-label="Un ajuste para la próxima semana"></div></section>`;
+}
+
+/* ---------- METAS ---------- */
+function viewMetas(){
+  const gs = S.goals;
+  return `<header style="padding:26px 0 8px"><div class="cap">Metas y logros</div><h1 style="font-size:28px;margin-top:6px">Tu progreso</h1></header>
+  <section class="card"><div class="cap">Nueva meta</div><div style="display:grid;gap:8px;margin-top:10px">
+    <input type="text" id="gt" placeholder="¿Qué quieres conseguir?" aria-label="Meta">
+    <select id="gp" aria-label="Plazo"><option value="diaria">Diaria</option><option value="semanal">Semanal</option><option value="mensual" selected>Mensual</option><option value="anual">Anual</option></select>
+    <button class="btn terra" data-act="addGoal">Añadir meta</button></div></section>
+  ${["diaria","semanal","mensual","anual"].map(p=>{const l=gs.filter(g=>g.p===p);return l.length?`<section class="card"><div class="cap">Metas ${p==="diaria"?"diarias":p==="semanal"?"semanales":p==="mensual"?"mensuales":"anuales"}</div>${l.map(g=>`<div style="padding:10px 0;border-bottom:1px solid var(--sand2)"><div class="row" style="justify-content:space-between"><span style="font-size:14.5px;${g.done?"text-decoration:line-through;color:var(--muted)":""}">${esc(g.t)}</span><span class="muted">${g.pct}%</span></div>
+      <input type="range" min="0" max="100" step="5" value="${g.pct}" data-bind="goalpct" data-id="${g.id}" aria-label="Progreso de ${esc(g.t)}" style="width:100%;accent-color:var(--terra)">
+      <div class="row"><button class="btn ghost sm" data-act="goalDone" data-id="${g.id}">${g.done?"Reabrir":"Marcar lograda"}</button><button class="btn ghost sm" data-act="delGoal" data-id="${g.id}">Borrar</button></div></div>`).join("")}</section>`:""}).join("")}
+  <section class="card"><div class="cap">Mis logros</div>
+    <div class="row" style="margin-top:10px"><input type="text" id="wt" placeholder="Anota un logro" aria-label="Logro"><button class="btn sm" data-act="addWin">Añadir</button></div>
+    <div style="margin-top:8px">${S.wins.length?S.wins.slice().reverse().map(w=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--sand2)"><div style="flex:1"><div style="font-size:14.5px">${esc(w.t)}</div><div class="muted" style="font-size:12px">${esc(parse(w.d).toLocaleDateString("es-ES",{day:"numeric",month:"long"}))}</div></div><button class="btn ghost sm" data-act="delWin" data-id="${w.id}" aria-label="Borrar logro">✕</button></div>`).join(""):'<div class="empty">Aquí irán tus logros.</div>'}</div></section>
+  <section class="card"><div class="cap">Tu nombre y tus datos</div>
+    <input type="text" data-bind="name" value="${esc(S.name)}" placeholder="Tu nombre (opcional)" aria-label="Tu nombre" style="margin-top:10px">
+    <p class="muted" style="margin:12px 0 8px;line-height:1.5">Tus datos se guardan en este dispositivo y navegador. Para pasarlos a otro móvil o tener una copia, usa la copia de seguridad.</p>
+    <div class="row"><button class="btn sm" data-act="backup">Copiar copia de seguridad</button></div>
+    <textarea id="bk" placeholder="Pega aquí una copia de seguridad para restaurarla" aria-label="Copia de seguridad" style="margin-top:10px;min-height:70px"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-act="restore">Restaurar</button><button class="btn ghost sm" data-act="wipe" id="wipe">Borrar todo</button></div>
+    <div class="muted" id="msg" style="margin-top:8px;font-size:12px" role="status"></div></section>`;
+}
+
+/* ---------- render y eventos ---------- */
+function render(keepScroll){
+  const v = $("#view"), y = window.scrollY;
+  v.innerHTML = ({hoy:viewHoy,programa:viewPrograma,semana:viewSemana,cambio:viewCambio,metas:viewMetas}[S.tab]||viewHoy)();
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===S.tab));
+  if (keepScroll) window.scrollTo(0,y);
+}
+function setMsg(t){ const m=$("#msg"); if(m) m.textContent=t; }
+document.querySelector("nav").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; S.tab=b.dataset.tab; save(); render(); window.scrollTo(0,0); });
+
+document.addEventListener("click", e=>{
+  const el = e.target.closest("[data-act]"); if(!el) return;
+  const a = el.dataset.act, k = S.cur, st = S.prog[k], P = PROGRAMS[k], total = P.days.length;
+  if (a==="openDay"){ S.cur=el.dataset.k; S.prog[S.cur].sel=+el.dataset.n; S.tab="programa"; save(); render(); window.scrollTo(0,0); return; }
+  if (a==="prog"){ S.cur=el.dataset.k; save(); render(); return; }
+  if (a==="selDay"){ st.sel=+el.dataset.n; save(); render(); $("#daycard").scrollIntoView({behavior:"smooth",block:"start"}); return; }
+  if (a==="toggleDone"){ st.done[st.sel]=!st.done[st.sel]; save(); render(true); return; }
+  if (a==="dayPrev"){ if(st.sel>1){ st.sel--; save(); render(); window.scrollTo(0,$("#daycard").offsetTop-10);} return; }
+  if (a==="dayNext"){ if(st.sel<total){ st.sel++; save(); render(); window.scrollTo(0,$("#daycard").offsetTop-10);} return; }
+  if (a==="agTab"){ S.agTab=el.dataset.v; save(); render(); return; }
+  if (a==="taskView"){ S.taskView=el.dataset.v; save(); render(true); return; }
+  if (a==="quickAdd"){ const i=$("#quick"); if(i.value.trim()){ S.tasks.push({id:uid(),t:i.value.trim(),date:today(),time:"",q:2,done:false}); save(); render(true);} return; }
+  if (a==="addTask"){ const t=$("#nt").value.trim(); if(!t){ $("#nt").focus(); return; } S.tasks.push({id:uid(),t,date:$("#nd").value||"",time:$("#ntm").value||"",q:+$("#nq").value,done:false}); save(); render(true); return; }
+  if (a==="delTask"){ S.tasks=S.tasks.filter(x=>x.id!==el.dataset.id); save(); render(true); return; }
+  if (a==="calSel"){ S.calSel=el.dataset.d; save(); render(true); return; }
+  if (a==="calMove"){ const [y,m]=S.calMonth.split("-").map(Number); const d=new Date(y,m-1+Number(el.dataset.v),1); S.calMonth=d.getFullYear()+"-"+pad(d.getMonth()+1); save(); render(true); return; }
+  if (a==="weekMove"){ S.weekStart=addDays(S.weekStart,Number(el.dataset.v)); save(); render(); window.scrollTo(0,0); return; }
+  if (a==="addFixed"){ const nm=$("#fxn").value.trim(), am=$("#fxa").value; if(!nm||am===""){ (nm?$("#fxa"):$("#fxn")).focus(); return; } S.money.fixed.push({id:uid(),n:nm,a:+am}); save(); render(true); return; }
+  if (a==="delFixed"){ S.money.fixed=S.money.fixed.filter(x=>x.id!==el.dataset.id); save(); render(true); return; }
+  if (a==="copyReport"){ const txt=reportText(), msg=$("#repmsg"); const fb=()=>{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="width:100%;min-height:160px;margin-top:8px"; el.after(ta); ta.select(); if(msg) msg.textContent="Selecciona y copia el texto."; }; try{ navigator.clipboard.writeText(txt).then(()=>{ if(msg) msg.textContent="Informe copiado. Pégalo en tus notas o compártelo."; },fb); }catch(err){ fb(); } return; }
+  if (a==="addGoal"){ const t=$("#gt").value.trim(); if(!t){ $("#gt").focus(); return; } S.goals.push({id:uid(),t,p:$("#gp").value,pct:0,done:false}); save(); render(true); return; }
+  if (a==="goalDone"){ const g=S.goals.find(x=>x.id===el.dataset.id); if(g){ g.done=!g.done; if(g.done){ g.pct=100; S.wins.push({id:uid(),t:"Meta lograda: "+g.t,d:today()}); } save(); render(true);} return; }
+  if (a==="delGoal"){ S.goals=S.goals.filter(x=>x.id!==el.dataset.id); save(); render(true); return; }
+  if (a==="addWin"){ const t=$("#wt").value.trim(); if(t){ S.wins.push({id:uid(),t,d:today()}); save(); render(true);} return; }
+  if (a==="delWin"){ S.wins=S.wins.filter(x=>x.id!==el.dataset.id); save(); render(true); return; }
+  if (a==="backup"){ const txt=JSON.stringify(S); const bk=$("#bk"); bk.value=txt; try{ navigator.clipboard.writeText(txt).then(()=>setMsg("Copia copiada. Guárdala en un lugar seguro, por ejemplo en tus notas."),()=>{bk.select(); setMsg("Selecciona y copia el texto de la caja.");}); }catch(err){ bk.select(); setMsg("Selecciona y copia el texto de la caja."); } return; }
+  if (a==="restore"){ try{ const o=JSON.parse($("#bk").value); if(!o||typeof o!=="object"||!o.prog) throw 0; S=Object.assign(fresh(),o); save(); render(); setTimeout(()=>setMsg("Copia restaurada."),0);}catch(err){ setMsg("No se pudo restaurar: la copia no es válida."); } return; }
+  if (a==="wipe"){ if(el.dataset.c==="1"){ S=fresh(); save(); render(); } else { el.dataset.c="1"; el.textContent="Pulsa otra vez para borrar todo"; } return; }
+});
+document.addEventListener("input", e=>{
+  const el = e.target, b = el.dataset && el.dataset.bind; if(!b) return;
+  const st = S.prog[S.cur];
+  if (b==="plan"){ const d=el.dataset.date; S.plan[d]=S.plan[d]||{p:["","",""],h:false}; S.plan[d].p[+el.dataset.i]=el.value; }
+  else if (b==="note"){ st.notes[+el.dataset.n]=el.value; }
+  else if (b==="weekwin"||b==="weekadj"){ const k="w"+el.dataset.ws; S.plan[k]=S.plan[k]||{win:"",adj:""}; S.plan[k][b==="weekwin"?"win":"adj"]=el.value; }
+  else if (b==="name"){ S.name=el.value; }
+  else if (b==="wheel"){ const w=el.dataset.w,a=el.dataset.a; S.wheel[w]=S.wheel[w]||{}; S.wheel[w][a]=el.value===""?"":Math.max(1,Math.min(10,Math.round(+el.value))); const sv=document.querySelector("svg[aria-label^=Rueda]"); if(sv) sv.outerHTML=radar(); }
+  else if (b==="p90"){ S.plan90[+el.dataset.i][el.dataset.f]=el.value; }
+  else if (b==="money"){ S.money.income=el.value; const inc=+S.money.income||0, fx=S.money.fixed.reduce((t,x)=>t+(+x.a||0),0); const o=document.getElementById("moneyleft"); if(o) o.textContent=eur(inc-fx); }
+  else if (b==="goalm"){ S.money.goal[el.dataset.f]=el.value; const g=S.money.goal; const o=document.getElementById("goalneed"); if(o){ if(+g.amt>0&&g.date){ const days=Math.max(1,Math.ceil((parse(g.date)-parse(today()))/864e5)), months=Math.max(1,Math.ceil(days/30)); o.innerHTML=`<p style="margin:10px 0 0;font-size:14px">Para llegar a <b>${eur(+g.amt)}</b> en ${months} ${months===1?"mes":"meses"} necesitas apartar <b style="color:var(--terra)">${eur(+g.amt/months)}</b> al mes.</p>`; } else o.innerHTML=""; } }
+  else if (b==="meter"){ const kk=el.dataset.k,m=el.dataset.m,c=el.dataset.c,key=mkey(kk,m); S.meter[key]=S.meter[key]||{}; let v=el.value===""?"":Math.max(1,Math.min(10,Math.round(+el.value))); S.meter[key][c]=v; const o=document.getElementById("chg-"+kk+"-"+m); if(o) o.textContent=meterDiff(kk,m); }
+  else if (b==="goalpct"){ const g=S.goals.find(x=>x.id===el.dataset.id); if(g){ g.pct=+el.value; const lab=el.closest("div").querySelector(".muted"); if(lab) lab.textContent=g.pct+"%"; } }
+  save();
+});
+document.addEventListener("change", e=>{
+  const el = e.target, b = el.dataset && el.dataset.bind; if(!b) return;
+  const st = S.prog[S.cur];
+  if (b==="step"){ const n=+el.dataset.n; st.steps[n]=st.steps[n]||[]; st.steps[n][+el.dataset.i]=el.checked; save(); }
+  else if (b==="p90done"){ S.plan90[+el.dataset.i].done=el.checked; save(); }
+  else if (b==="challenge"){ S.challenge[el.dataset.key]=el.checked; save(); }
+  else if (b==="planh"){ const d=el.dataset.date; S.plan[d]=S.plan[d]||{p:["","",""],h:false}; S.plan[d].h=el.checked; save(); }
+  else if (b==="taskdone"){ const t=S.tasks.find(x=>x.id===el.dataset.id); if(t){ t.done=el.checked; save(); render(true);} }
+  else if (b==="goalpct"){ render(true); }
+});
+render();
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { navigator.serviceWorker.register('sw.js').catch(function(){}); }
+</script>
+</body>
+</html>
